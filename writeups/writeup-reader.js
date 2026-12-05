@@ -34,7 +34,7 @@ function renderInlineMarkdown(value) {
 
   output = output.replace(/`([^`]+)`/g, (_, code) => preserve(`<code>${code}</code>`));
   output = output.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  output = output.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => (
+  output = output.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (_, label, url) => (
     preserve(`<a href="${url}" rel="noreferrer">${label}</a>`)
   ));
   output = output.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, (_, prefix, url) => (
@@ -78,7 +78,7 @@ function highlightCode(value) {
 }
 
 function isBlockStart(line) {
-  return /^(!\[\[|!\[|```|#{1,3}\s|>|\s*[-*]\s|\s*\d+[.)]\s|\|)/.test(line);
+  return /^(!\[\[|!\[|```|#{1,4}\s|>|\s*[-*]\s|\s*\d+[.)]\s|\||<div\b|<video\b)/.test(line);
 }
 
 function figureHtml(source, caption, imageFolder) {
@@ -207,7 +207,33 @@ function renderMarkdown(markdown, imageFolder) {
       continue;
     }
 
-    const heading = line.match(/^(#{2,3})\s+(.*)$/);
+    const centerDiv = line.match(/^\s*<div\s+style="text-align:\s*center;">\s*$/i);
+    if (centerDiv) {
+      let endIdx = index + 1;
+      const inner = [];
+      while (endIdx < lines.length && !/^\s*<\/div>\s*$/i.test(lines[endIdx])) {
+        inner.push(lines[endIdx]);
+        endIdx++;
+      }
+      if (endIdx < lines.length) {
+        const videoMatch = inner.join("\n").match(/<video\s+[^>]*src="(https?:\/\/[^"]+)"[^>]*>/i);
+        if (videoMatch) {
+          flushParagraph();
+          flushList();
+          const widthMatch = inner.join("\n").match(/\bwidth="(\d+)"/i);
+          const widthAttr = widthMatch ? ` width="${escapeText(widthMatch[1])}"` : "";
+          blocks.push(`
+            <figure class="writeup-video">
+              <video src="${escapeText(videoMatch[1])}"${widthAttr} autoplay loop muted playsinline></video>
+            </figure>
+          `);
+          index = endIdx;
+          continue;
+        }
+      }
+    }
+
+    const heading = line.match(/^(#{2,4})\s+(.*)$/);
     if (heading) {
       flushParagraph();
       flushList();
@@ -331,6 +357,23 @@ function renderPageHeader() {
 
 async function initWriteupReader() {
   if (!writeupPage || !readerContent) return;
+
+  if (writeupPage.maintenance) {
+    document.title = `${writeupPage.title} (Under Maintenance) | Gokong`;
+    readerContent.innerHTML = `
+      ${renderPageHeader()}
+      <section class="writeup-section writeup-maintenance" aria-label="Under maintenance">
+        <p class="eyebrow">Under maintenance</p>
+        <h2>Temporarily unavailable</h2>
+        <p>This writeup is currently locked while an update is being prepared. Check back soon.</p>
+        <div class="hero-actions">
+          <a class="button secondary" href="../index.html#writeup-catalog">Back to writeups</a>
+        </div>
+      </section>
+    `;
+    if (readerStatus) readerStatus.hidden = true;
+    return;
+  }
 
   try {
     const response = await fetch(writeupPage.file, { cache: "no-store" });

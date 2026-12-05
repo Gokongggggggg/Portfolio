@@ -3929,10 +3929,10 @@ body.is-scroll-nudge .wallpaper-hero-content::after {
 }
 
 .writeup-title-block h1 {
-  max-width: 11ch;
+  max-width: 100%;
   margin: 0 0 14px;
-  font-size: clamp(3rem, 8vw, 6.4rem);
-  line-height: 0.94;
+  font-size: clamp(2rem, 4.8vw, 3.8rem);
+  line-height: 1.05;
   text-transform: uppercase;
 }
 
@@ -4169,7 +4169,7 @@ body.is-scroll-nudge .wallpaper-hero-content::after {
   }
 
   .writeup-title-block h1 {
-    font-size: clamp(2.45rem, 13vw, 4rem);
+    font-size: clamp(1.65rem, 6.8vw, 2.75rem);
   }
 
   .writeup-grid-images,
@@ -4419,7 +4419,8 @@ body.is-scroll-nudge .wallpaper-hero-content::after {
 }
 
 .gaslight-markdown h2,
-.gaslight-markdown h3 {
+.gaslight-markdown h3,
+.gaslight-markdown h4 {
   margin: clamp(28px, 4vw, 44px) 0 14px;
   color: var(--text);
   line-height: 1.2;
@@ -4433,8 +4434,14 @@ body.is-scroll-nudge .wallpaper-hero-content::after {
   font-size: 1.12rem;
 }
 
+.gaslight-markdown h4 {
+  font-size: 1rem;
+  color: var(--accent);
+}
+
 .gaslight-markdown h2:first-child,
-.gaslight-markdown h3:first-child {
+.gaslight-markdown h3:first-child,
+.gaslight-markdown h4:first-child {
   margin-top: 0;
 }
 
@@ -7234,6 +7241,44 @@ html body .blog-nav .site-nav a[aria-current="page"]::after {
 
 .writeup-table tbody tr:hover {
   background: rgba(114, 214, 255, 0.04);
+}
+
+.gaslight-markdown .writeup-video {
+  display: flex;
+  justify-content: center;
+  margin: 24px 0;
+}
+
+.gaslight-markdown .writeup-video video {
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid rgba(114, 214, 255, 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.writeup-maintenance {
+  margin-top: 24px;
+  padding: 28px;
+  border: 1px dashed rgba(255, 181, 90, 0.45);
+  border-radius: 10px;
+  background: rgba(255, 181, 90, 0.05);
+}
+
+.writeup-maintenance .eyebrow {
+  color: #ffcf91;
+}
+
+.writeup-maintenance h2 {
+  margin: 8px 0 10px;
+  color: var(--text);
+}
+
+.writeup-maintenance p {
+  color: var(--muted);
+}
+
+.writeup-maintenance .hero-actions {
+  margin-top: 20px;
 }
 
 

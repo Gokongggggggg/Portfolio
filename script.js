@@ -30,6 +30,23 @@ let htbSolves = [
 
 const standaloneWriteups = [
   {
+    date: "2026-12-05",
+    type: "challenge",
+    solveType: "ctf",
+    name: "八戒 - something",
+    category: "Web",
+    event: "LakeCTF",
+    published: true,
+    summary: "Chaining a JSONP callback endpoint, Same Origin Method Execution (SOME), DOM method coercion, and RegExp.prototype.compile to force unsafe CSP and exfiltrate the admin flag.",
+    cover: "public/images/events/lakectf-logo.png",
+    coverAlt: "LakeCTF by polygl0ts logo",
+    coverStyle: "logo",
+    lesson: "Use Same Origin Method Execution with JSONP callbacks and JS type coercion to drive form submission and mutate client-side regex checks.",
+    link: "writeups/lakectf-something.html",
+    writeupUrl: "writeups/lakectf-something.html",
+    tags: ["Web", "LakeCTF", "SOME", "JSONP", "CSP Bypass", "Type Coercion"]
+  },
+  {
     date: "2026-11-24",
     type: "challenge",
     solveType: "ctf",
@@ -71,6 +88,7 @@ const standaloneWriteups = [
     category: "Web",
     event: "SEKAI CTF",
     published: true,
+    maintenance: true,
     summary: "Auditing Next.js Edge vs Node runtime parsing divergences to exploit query param normalization and bypass middleware via internal data route assetPrefix stripping.",
     cover: "public/images/events/sekai-ctf-logo.png",
     coverAlt: "SEKAI CTF flag logo",
@@ -590,23 +608,25 @@ function renderWriteupLibrary() {
   if (!catalog) return;
 
   const seen = new Set();
-  const publishedWriteups = [];
+  const catalogWriteups = [];
   for (const item of [...htbSolves]) {
-    if (!isPublishedWriteup(item)) continue;
+    if (!isPublishedWriteup(item) && !item.maintenance) continue;
     const key = item.writeupUrl || item.name;
     if (!seen.has(key)) {
       seen.add(key);
-      publishedWriteups.push(item);
+      catalogWriteups.push(item);
     }
   }
-  publishedWriteups.sort((a, b) => new Date(b.date) - new Date(a.date));
+  catalogWriteups.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  const activeWriteups = catalogWriteups.filter((writeup) => !writeup.maintenance);
 
   // Hero = carousel of best writeups only (award winners)
-  const bestWriteups = publishedWriteups.filter((writeup) => writeup.award);
-  renderWriteupHero(bestWriteups.length ? bestWriteups : publishedWriteups.slice(0, 1));
+  const bestWriteups = activeWriteups.filter((writeup) => writeup.award);
+  renderWriteupHero(bestWriteups.length ? bestWriteups : activeWriteups.slice(0, 1));
 
-  renderWriteupStats(publishedWriteups);
-  renderWriteupCatalog(catalog, publishedWriteups);
+  renderWriteupStats(activeWriteups);
+  renderWriteupCatalog(catalog, catalogWriteups);
 }
 
 function renderWriteupStats(writeups) {
@@ -805,20 +825,29 @@ function renderPendingCard(target) {
 }
 
 function renderWriteupCard(writeup, index) {
+  const isMaintenance = Boolean(writeup.maintenance) || !isPublishedWriteup(writeup);
   const mediaClass = `${writeup.coverStyle === "mascot" ? " is-mascot" : ""}${writeup.coverStyle === "logo" ? " is-logo" : ""}${writeup.coverStyle === "wide-logo" ? " is-wide-logo" : ""}${writeup.coverStyle === "mark" ? " is-event-mark" : ""}`;
-
-  return `
-    <a class="catalog-card" href="${escapeAttribute(writeup.writeupUrl)}">
+  const cardBody = `
       <div class="catalog-card-media${mediaClass}">
         ${writeup.cover ? `<img src="${escapeAttribute(writeup.cover)}" alt="${escapeAttribute(writeup.coverAlt || "")}" loading="${index === 0 ? "eager" : "lazy"}">` : ""}
         ${writeup.coverStyle === "mark" ? `<div class="writeup-card-mark" role="img" aria-label="${escapeAttribute(`${writeup.event || "FIT Competition"} event mark`)}"><span>${escapeHtml(writeup.coverMark || "FIT")}</span><small>${escapeHtml(writeup.coverLabel || writeup.event || "Competition")}</small></div>` : ""}
-        <span class="catalog-card-category">${escapeHtml(writeup.category)}</span>
+        <span class="catalog-card-category">${isMaintenance ? "Under maintenance" : escapeHtml(writeup.category)}</span>
       </div>
       <div class="catalog-card-copy">
-        ${writeup.award ? `<span class="catalog-card-award">🏆 ${escapeHtml(writeup.award)}</span>` : ""}
+        ${!isMaintenance && writeup.award ? `<span class="catalog-card-award">🏆 ${escapeHtml(writeup.award)}</span>` : ""}
         <h3>${escapeHtml(writeup.name)}</h3>
         <p><span>${escapeHtml(writeup.event || "CTF")}</span><time datetime="${escapeAttribute(writeup.date)}">${formatArchiveDate(writeup.date)}</time></p>
+        ${isMaintenance ? '<strong class="catalog-maintenance-note">Temporarily unavailable · Update in progress</strong>' : ""}
       </div>
+  `;
+
+  if (isMaintenance) {
+    return `<article class="catalog-card is-maintenance" aria-disabled="true" aria-label="${escapeAttribute(`${writeup.name} — under maintenance`)}">${cardBody}</article>`;
+  }
+
+  return `
+    <a class="catalog-card" href="${escapeAttribute(writeup.writeupUrl)}">
+      ${cardBody}
     </a>
   `;
 }
