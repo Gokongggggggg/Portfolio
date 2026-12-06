@@ -14,11 +14,11 @@ The first page we see is basically like a blog editor where you can put a title,
 
 ![[Pasted image 20261203094013.png]]
 
-Of all the options given, the most interesting one is `unsafe-inline`cause that's the one that would let us do so much more. But from the UI it's blocked. So let's check whether it's blocked only in the UI, or on the server too.
+Of all the options given, the most interesting one is `unsafe-inline`cause that's the one that would let us do so much more. But the UI blocks it. So let's check whether it's blocked only in the UI, or on the server too.
 
 ![[Pasted image 20261204100124.png]]
 
-we can tried removing the UI blocker (`disabled`) using DevTools since the page is running in our browser, we can always edit it. So if the blocking logic only lives there, we can bypass it and use `unsafe-inline`
+we can try removing the UI blocker (`disabled`) using DevTools since the page is running in our browser, we can always edit it. So if the blocking logic only lives there, we can bypass it and use `unsafe-inline`
 
 ![[Pasted image 20261203111745.png]]
 
