@@ -1,5 +1,7 @@
 This chall is from LakeCTF26, author @jor1an. Finally a CTF with a writeup comp again, been waiting a while lol. I'm writing this with the hope that even relative beginners can follow along, and well, that's why it ended up this long lol
 
+`Disclaimer`: English isn't my first language, so forgive me for any grammatical errors 😭
+
 <div style="text-align: center;">
   <video src="https://media.tenor.com/GkkSj_sMGQcAAAPo/alexswrld-alexswrid.mp4" width="200" autoplay loop muted playsinline></video>
 </div>
