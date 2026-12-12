@@ -425,8 +425,6 @@ So we need a way to make the payload get past the regex while JS still understan
 
 Chain all three steps together and you'll get the flag
 
-## Closing
-
 <div style="text-align: center;">
   <video src="https://media.tenor.com/VSDIGRkHoeQAAAPo/monkey-monkey-bike.mp4" width="200" autoplay loop muted playsinline></video>
 </div>
