@@ -72,9 +72,9 @@ Okay, here is what makes `sniffImage` interesting. Like I broke down above, it o
 >
 >![[Pasted image 20261214220130.png]]
 >
->As you can see, both files have the same content: a script that changes document.title. But remember, the Python server reads the extension and sets the response Content-Type from it, and the browser treats the file according to that header.
+>Both files have the same content: a script that changes document.title.
 >
->And you can see it: when we open poc.gif we get Content-Type: image/gif, the browser treats it as a gif, so our JS script does not run. When we open poc.html our JS script runs right away, because it is treated as HTML, and our JS script runs in HTML.
+>When we open poc.gif we get Content-Type: image/gif, the browser treats it as a gif, so our JS script does not run. When we open poc.html our JS script runs right away, because it is treated as HTML, and our JS script runs in HTML.
 
 So at this point I just try a simple script with the `GIF89a` identifier. It does not have to be GIF, PNG or JPEG would pass the check the same way, but GIF is the easiest to write by hand since the identifier is plain ASCII.
 
