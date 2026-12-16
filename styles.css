@@ -4370,6 +4370,7 @@ body.is-scroll-nudge .wallpaper-hero-content::after {
 
 .gaslight-markdown pre {
   max-width: 100%;
+  margin: 24px 0;
   overflow-x: auto;
   border: 1px solid rgba(114, 214, 255, 0.26);
   background: rgba(0, 5, 13, 0.88);
