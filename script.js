@@ -30,6 +30,23 @@ let htbSolves = [
 
 const standaloneWriteups = [
   {
+    date: "2026-12-16",
+    type: "challenge",
+    solveType: "ctf",
+    name: "OLT",
+    category: "Web",
+    event: "NiteCTF",
+    published: true,
+    summary: "Chaining magic-byte upload sniffing bypass, /theme.css cookie shadowing, and a Chrome 6-socket connection-pool CSS injection oracle with binary search to leak the admin CSRF token.",
+    cover: "public/images/events/nitectf-logo.png",
+    coverAlt: "NiteCTF logo",
+    coverStyle: "logo",
+    lesson: "When CSP blocks outbound images and breakout characters are filtered, combine cookie path shadowing with a same-origin connection-pool timing oracle and binary search.",
+    link: "writeups/nitectf-olt.html",
+    writeupUrl: "writeups/nitectf-olt.html",
+    tags: ["Web", "NiteCTF", "CSS Injection", "XSS", "Cookie Shadowing", "XS-Leaks"]
+  },
+  {
     date: "2026-12-05",
     type: "challenge",
     solveType: "ctf",

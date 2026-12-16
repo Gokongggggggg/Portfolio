@@ -216,15 +216,34 @@ function renderMarkdown(markdown, imageFolder) {
         endIdx++;
       }
       if (endIdx < lines.length) {
-        const videoMatch = inner.join("\n").match(/<video\s+[^>]*src="(https?:\/\/[^"]+)"[^>]*>/i);
+        const innerText = inner.join("\n");
+        const videoMatch = innerText.match(/<video\s+[^>]*src="(https?:\/\/[^"]+)"[^>]*>/i);
+        const imgMatch = innerText.match(/<img\s+[^>]*src="([^"]+)"[^>]*>/i);
+        const widthMatch = innerText.match(/\bwidth="(\d+)"/i);
+        const widthAttr = widthMatch ? ` width="${escapeText(widthMatch[1])}"` : "";
+
         if (videoMatch) {
           flushParagraph();
           flushList();
-          const widthMatch = inner.join("\n").match(/\bwidth="(\d+)"/i);
-          const widthAttr = widthMatch ? ` width="${escapeText(widthMatch[1])}"` : "";
           blocks.push(`
             <figure class="writeup-video">
               <video src="${escapeText(videoMatch[1])}"${widthAttr} autoplay loop muted playsinline></video>
+            </figure>
+          `);
+          index = endIdx;
+          continue;
+        }
+        if (imgMatch) {
+          flushParagraph();
+          flushList();
+          const rawSrc = imgMatch[1].trim();
+          const src = /^https?:\/\//.test(rawSrc)
+            ? rawSrc
+            : `../public/images/writeups/${encodeURIComponent(imageFolder)}/${encodeURIComponent(rawSrc)}`;
+          const alt = rawSrc.replace(/\.[^.]+$/, "");
+          blocks.push(`
+            <figure class="writeup-video">
+              <img src="${escapeText(src)}" alt="${escapeText(alt)}"${widthAttr} loading="lazy">
             </figure>
           `);
           index = endIdx;
