@@ -7251,12 +7251,17 @@ html body .blog-nav .site-nav a[aria-current="page"]::after {
 
 .gaslight-markdown .writeup-video video,
 .gaslight-markdown .writeup-video img {
-  width: auto;
+  height: auto;
   max-width: 100%;
   border-radius: 10px;
   border: 1px solid rgba(114, 214, 255, 0.28);
   background: transparent;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.gaslight-markdown .writeup-video img:not([width]),
+.gaslight-markdown .writeup-video video:not([width]) {
+  width: auto;
 }
 
 .writeup-maintenance {

@@ -220,7 +220,9 @@ function renderMarkdown(markdown, imageFolder) {
         const videoMatch = innerText.match(/<video\s+[^>]*src="(https?:\/\/[^"]+)"[^>]*>/i);
         const imgMatch = innerText.match(/<img\s+[^>]*src="([^"]+)"[^>]*>/i);
         const widthMatch = innerText.match(/\bwidth="(\d+)"/i);
-        const widthAttr = widthMatch ? ` width="${escapeText(widthMatch[1])}"` : "";
+        const widthAttr = widthMatch
+          ? ` width="${escapeText(widthMatch[1])}" style="width: ${escapeText(widthMatch[1])}px;"`
+          : "";
 
         if (videoMatch) {
           flushParagraph();
