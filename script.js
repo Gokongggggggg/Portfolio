@@ -307,7 +307,6 @@ const pendingWriteups = [
 
 let activeCtfFilter = "all";
 let activeCategoryFilter = "all";
-let activeWriteupHero = 0;
 let catalogOutsideClickWired = false;
 
 function isPublishedWriteup(solve) {
@@ -331,10 +330,6 @@ function renderWriteupLibrary() {
   catalogWriteups.sort((a, b) => new Date(b.date) - new Date(a.date));
 
   const activeWriteups = catalogWriteups.filter((writeup) => !writeup.maintenance);
-
-  // Hero = carousel of best writeups only (award winners)
-  const bestWriteups = activeWriteups.filter((writeup) => writeup.award);
-  renderWriteupHero(bestWriteups.length ? bestWriteups : activeWriteups.slice(0, 1));
 
   renderWriteupStats(activeWriteups);
   renderWriteupCatalog(catalog, catalogWriteups);
@@ -561,117 +556,6 @@ function renderWriteupCard(writeup, index) {
       ${cardBody}
     </a>
   `;
-}
-
-function renderWriteupHero(writeups) {
-  const hero = document.querySelector("#writeup-cinematic-hero");
-  if (!hero || !writeups.length) return;
-
-  const slideHtml = (writeup) => {
-    const mediaClass = `${writeup.coverStyle === "mascot" ? " is-mascot" : ""}${writeup.coverStyle === "logo" ? " is-logo" : ""}${writeup.coverStyle === "wide-logo" ? " is-wide-logo" : ""}${writeup.coverStyle === "mark" ? " is-event-mark" : ""}`;
-    return `
-      <div class="writeup-hero-slide" aria-roledescription="slide" aria-label="${escapeAttribute(writeup.name)}">
-        <div class="writeup-cinematic-media${mediaClass}" aria-hidden="true">
-          ${writeup.cover ? `<img src="${escapeAttribute(writeup.cover)}" alt="">` : ""}
-          ${writeup.coverStyle === "mark" ? `<div class="writeup-card-mark"><span>${escapeHtml(writeup.coverMark || "FIT")}</span><small>${escapeHtml(writeup.coverLabel || writeup.event || "Competition")}</small></div>` : ""}
-        </div>
-        <div class="writeup-cinematic-shade"></div>
-        <div class="writeup-cinematic-copy">
-          <div class="writeup-cinematic-kicker">
-            ${writeup.award ? `<span class="award-tag">🏆 ${escapeHtml(writeup.award)}</span>` : ""}
-            <span>${escapeHtml(writeup.event || "CTF")}</span>
-          </div>
-          <h1>${String(writeup.name || "Writeup").split(/\s+/).map((word) => `<span>${escapeHtml(word)}</span>`).join("")}</h1>
-          <div class="writeup-cinematic-meta">
-            <strong>${escapeHtml(writeup.category)}</strong>
-            <time datetime="${escapeAttribute(writeup.date)}">${formatArchiveDate(writeup.date)}</time>
-            ${(writeup.tags || []).slice(0, 2).map((tag) => `<span>${escapeHtml(tag)}</span>`).join("")}
-          </div>
-          <p>${escapeHtml(writeup.summary || writeup.lesson)}</p>
-          <div class="hero-actions">
-            <a class="button primary" href="${escapeAttribute(writeup.writeupUrl)}">Read writeup</a>
-          </div>
-        </div>
-      </div>
-    `;
-  };
-
-  hero.innerHTML = `
-    <div class="writeup-hero-track">${writeups.map(slideHtml).join("")}</div>
-    ${writeups.length > 1 ? `
-      <button type="button" class="writeup-hero-arrow is-prev" data-hero-direction="-1" aria-label="Previous best writeup">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-      </button>
-      <button type="button" class="writeup-hero-arrow is-next" data-hero-direction="1" aria-label="Next best writeup">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-      </button>
-      <div class="writeup-hero-dots" aria-label="Choose best writeup">
-        ${writeups.map((writeup, index) => `<button type="button" data-hero-slide="${index}" aria-label="${escapeAttribute(writeup.name)}"></button>`).join("")}
-      </div>
-    ` : ""}
-  `;
-
-  const track = hero.querySelector(".writeup-hero-track");
-  const dots = [...hero.querySelectorAll("[data-hero-slide]")];
-  activeWriteupHero = Math.min(activeWriteupHero, writeups.length - 1);
-
-  const applyTransform = (offsetPx = 0) => {
-    track.style.transform = `translateX(calc(${-activeWriteupHero * 100}% + ${offsetPx}px))`;
-  };
-
-  const goTo = (index) => {
-    activeWriteupHero = (index + writeups.length) % writeups.length;
-    applyTransform();
-    dots.forEach((dot, dotIndex) => {
-      dot.toggleAttribute("aria-current", dotIndex === activeWriteupHero);
-    });
-  };
-
-  hero.querySelectorAll("[data-hero-direction]").forEach((button) => {
-    button.addEventListener("click", () => {
-      goTo(activeWriteupHero + Number(button.dataset.heroDirection));
-    });
-  });
-  dots.forEach((dot) => {
-    dot.addEventListener("click", () => goTo(Number(dot.dataset.heroSlide)));
-  });
-  hero.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      goTo(activeWriteupHero - 1);
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      goTo(activeWriteupHero + 1);
-    }
-  });
-
-  let dragStartX = null;
-  let dragOffset = 0;
-  hero.addEventListener("pointerdown", (event) => {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    dragStartX = event.clientX;
-    dragOffset = 0;
-    track.style.transition = "none";
-  });
-  hero.addEventListener("pointermove", (event) => {
-    if (dragStartX === null) return;
-    dragOffset = event.clientX - dragStartX;
-    applyTransform(dragOffset);
-  });
-  const endDrag = () => {
-    if (dragStartX === null) return;
-    const threshold = Math.max(56, hero.clientWidth * 0.08);
-    const jumped = Math.abs(dragOffset) > threshold ? Math.sign(dragOffset) * -1 : 0;
-    dragStartX = null;
-    dragOffset = 0;
-    track.style.transition = "";
-    goTo(activeWriteupHero + jumped);
-  };
-  hero.addEventListener("pointerup", endDrag);
-  hero.addEventListener("pointercancel", endDrag);
-  hero.addEventListener("pointerleave", endDrag);
-
-  goTo(activeWriteupHero);
 }
 
 function formatArchiveDate(value) {
