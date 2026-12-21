@@ -575,6 +575,7 @@ await setTheme('red');
 
 To really understand this challenge you have to try it yourself. Reading the writeup is not enough: the chain is long and you only get it while debugging it, especially the timing parts. And again, it is a really good challenge, I never thought Chrome's 6-connection pool could be turned into an oracle.
 
+I was stuck, and thanks to my teammate @jason for sharing the solver, it helped me get unstuck, upsolve the challenge, and write a solid writeup from there.
 
 <div style="text-align: center;">
   <video src="https://media.tenor.com/VSDIGRkHoeQAAAPo/monkey-monkey-bike.mp4" width="200" autoplay loop muted playsinline></video>
