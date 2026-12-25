@@ -24,7 +24,7 @@ jobs:
         run: |
           rm -rf dist
           mkdir -p dist/public
-          cp index.html writeups.html script.js styles.css README.md dist/
+          cp index.html writeups.html resources.html resources.js resources.md script.js styles.css README.md dist/
           cp -R writeups dist/writeups
           cp -R public/images dist/public/images
       - name: Configure Pages
