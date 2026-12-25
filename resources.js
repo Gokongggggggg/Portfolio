@@ -6,18 +6,11 @@ const GITHUB_BRANCH = "main";
 const GITHUB_FILE_PATH = "resources.md";
 const TOKEN_STORAGE_KEY = "gokong_resources_gh_token";
 
-const TIME_FILTERS = [
-  { id: "all", label: "All time" },
-  { id: "today", label: "Today" },
-  { id: "week", label: "This week" },
-  { id: "month", label: "This month" }
-];
-
-let activeTopicFilter = "all";
-let activeTimeFilter = "all";
 let shortcutWired = false;
 let resourceEntries = [];
 let isAddingRow = false;
+let editingIndex = null;
+let editDraft = null;
 let isAuthPanelOpen = false;
 let isSaving = false;
 let statusMessage = null; // { kind: "ok" | "error", text: string }
@@ -45,32 +38,6 @@ function formatLocalIsoDate(date = new Date()) {
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
-}
-
-function matchesTimeRange(dateValue, range, now = new Date()) {
-  if (range === "all") return true;
-  const entryDate = parseLocalDate(dateValue);
-  if (!entryDate) return false;
-
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (range === "today") {
-    return entryDate.getFullYear() === startOfToday.getFullYear()
-      && entryDate.getMonth() === startOfToday.getMonth()
-      && entryDate.getDate() === startOfToday.getDate();
-  }
-  if (range === "week") {
-    const dayOffset = (startOfToday.getDay() + 6) % 7; // Monday = 0
-    const weekStart = new Date(startOfToday);
-    weekStart.setDate(startOfToday.getDate() - dayOffset);
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekStart.getDate() + 7);
-    return entryDate >= weekStart && entryDate < weekEnd;
-  }
-  if (range === "month") {
-    return entryDate.getFullYear() === startOfToday.getFullYear()
-      && entryDate.getMonth() === startOfToday.getMonth();
-  }
-  return true;
 }
 
 function formatResourceDate(value) {
@@ -245,38 +212,45 @@ async function commitRepoResources(token, entries, message) {
   });
 }
 
+function computeResourceStreak(entries) {
+  const days = [...new Set(entries.map((entry) => entry.date).filter((date) => parseLocalDate(date)))]
+    .sort((a, b) => parseLocalDate(b) - parseLocalDate(a));
+  if (!days.length) return 0;
+  let streak = 1;
+  let cursor = parseLocalDate(days[0]);
+  for (let i = 1; i < days.length; i++) {
+    const expected = new Date(cursor);
+    expected.setDate(cursor.getDate() - 1);
+    const current = parseLocalDate(days[i]);
+    if (current.getTime() !== expected.getTime()) break;
+    streak++;
+    cursor = current;
+  }
+  return streak;
+}
+
+function renderResourceStats() {
+  const setStat = (key, value) => {
+    document.querySelectorAll(`[data-resource-stat="${key}"]`).forEach((node) => {
+      node.textContent = value;
+    });
+  };
+  const streak = computeResourceStreak(resourceEntries);
+  setStat("total", resourceEntries.length);
+  setStat("streak", `${streak} ${streak === 1 ? "day" : "days"}`);
+  setStat("latest", resourceEntries[0]?.date ? formatResourceDate(resourceEntries[0].date) : "-");
+}
+
 function renderResourcesUI(root) {
   const isOwner = Boolean(getStoredToken());
   const topics = [...new Set(resourceEntries.map((entry) => entry.topic).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));
   const today = formatLocalIsoDate();
 
-  const dropdownHtml = (name, label, items, filterAttr) => `
-    <div class="catalog-dropdown">
-      <button type="button" class="catalog-dropdown-toggle" data-dropdown-toggle="${name}" aria-expanded="false" aria-haspopup="true">
-        <span>${escapeHtml(label)}</span>
-        <strong data-dropdown-value="${name}">All</strong>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-      </button>
-      <div class="catalog-dropdown-panel" data-dropdown-panel="${name}" hidden>
-        ${items.map((item) => `
-          <button type="button" data-${filterAttr}="${escapeHtml(item.id)}">
-            <span>${escapeHtml(item.label)}</span>
-            <small>0</small>
-          </button>
-        `).join("")}
-      </div>
-    </div>
-  `;
-
   root.innerHTML = `
-    <div class="resources-toolbar-row">
-      <div class="resources-filters">
-        ${dropdownHtml("time", "Time", TIME_FILTERS, "time-filter")}
-        ${dropdownHtml("topic", "Tag", [{ id: "all", label: "All" }, ...topics.map((t) => ({ id: t, label: t }))], "topic-filter")}
-      </div>
-      ${isOwner
-        ? `<div class="resources-owner-actions">
+    ${isOwner
+      ? `<div class="resources-toolbar-row">
+           <div class="resources-owner-actions">
              <button type="button" class="resource-new-row-btn${isAddingRow ? " is-active" : ""}" data-add-row-toggle>
                ${isAddingRow ? "Cancel" : "+ New Row"}
              </button>
@@ -284,9 +258,9 @@ function renderResourcesUI(root) {
                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
                <span>Lock</span>
              </button>
-           </div>`
-        : ""}
-    </div>
+           </div>
+         </div>`
+      : ""}
 
     ${!isOwner && isAuthPanelOpen ? `
       <form class="resource-auth-panel" data-auth-form>
@@ -311,7 +285,6 @@ function renderResourcesUI(root) {
       </p>
     ` : ""}
 
-    <p class="catalog-result-count" aria-live="polite"></p>
     <div class="resources-table-wrap">
       <table class="resources-table">
         <thead>
@@ -332,7 +305,6 @@ function renderResourcesUI(root) {
   `;
 
   const tbody = root.querySelector("[data-resource-rows]");
-  const countNode = root.querySelector(".catalog-result-count");
 
   const inlineRowHtml = () => `
     <tr class="resource-inline-row" data-inline-row>
@@ -360,7 +332,37 @@ function renderResourcesUI(root) {
     </tr>
   `;
 
+  const editRowHtml = (entry, index) => {
+    const values = editDraft || entry;
+    return `
+    <tr class="resource-inline-row" data-edit-row="${index}">
+      <td class="resource-col-date">
+        <input class="resource-cell-input" type="date" name="date" value="${escapeHtml(values.date)}" aria-label="Date" required>
+      </td>
+      <td class="resource-col-topic">
+        <input class="resource-cell-input" type="text" name="topic" list="resource-topic-list" value="${escapeHtml(values.topic)}" aria-label="Tag" required>
+      </td>
+      <td class="resource-col-title">
+        <div class="resource-cell-stack">
+          <input class="resource-cell-input" type="text" name="title" value="${escapeHtml(values.title)}" aria-label="Title" required>
+          <input class="resource-cell-input is-url" type="url" name="url" value="${escapeHtml(values.url || "")}" aria-label="URL" required>
+        </div>
+      </td>
+      <td class="resource-col-notes">
+        <input class="resource-cell-input" type="text" name="notes" value="${escapeHtml(values.notes || "")}" aria-label="Notes">
+      </td>
+      <td class="resource-col-actions">
+        <div class="resource-inline-actions">
+          <button type="button" class="resource-save-btn" data-save-edit="${index}" ${isSaving ? "disabled" : ""}>${isSaving ? "..." : "Save"}</button>
+          <button type="button" class="resource-cancel-btn" data-cancel-edit="${index}" ${isSaving ? "disabled" : ""}>×</button>
+        </div>
+      </td>
+    </tr>
+  `;
+  };
+
   const renderRow = (entry, index) => {
+    if (isOwner && editingIndex === index) return editRowHtml(entry, index);
     const domain = entry.url ? extractDomain(entry.url) : "";
     const resourceCell = entry.url
       ? `<a class="resource-link" href="${escapeHtml(entry.url)}" target="_blank" rel="noreferrer noopener">
@@ -372,10 +374,15 @@ function renderResourcesUI(root) {
     return `
       <tr>
         <td class="resource-col-date"><time datetime="${escapeHtml(entry.date)}">${escapeHtml(formatResourceDate(entry.date))}</time></td>
-        <td class="resource-col-topic"><button type="button" class="resource-topic-pill${activeTopicFilter === entry.topic ? " is-active" : ""}" data-pill-filter="${escapeHtml(entry.topic)}">${escapeHtml(entry.topic)}</button></td>
+        <td class="resource-col-topic"><span class="resource-topic-pill">${escapeHtml(entry.topic)}</span></td>
         <td class="resource-col-title">${resourceCell}</td>
         <td class="resource-col-notes">${entry.notes ? escapeHtml(entry.notes) : '<span class="resource-muted">-</span>'}</td>
-        ${isOwner ? `<td class="resource-col-actions"><button type="button" class="resource-delete-btn" data-delete-index="${index}" title="Delete row" aria-label="Delete ${escapeHtml(entry.title)}">×</button></td>` : ""}
+        ${isOwner ? `<td class="resource-col-actions">
+          <div class="resource-inline-actions">
+            <button type="button" class="resource-edit-btn" data-edit-index="${index}" title="Edit row" aria-label="Edit ${escapeHtml(entry.title)}">Edit</button>
+            <button type="button" class="resource-delete-btn" data-delete-index="${index}" title="Delete row" aria-label="Delete ${escapeHtml(entry.title)}">×</button>
+          </div>
+        </td>` : ""}
       </tr>
     `;
   };
@@ -449,57 +456,106 @@ function renderResourcesUI(root) {
     if (topicInput) topicInput.focus();
   };
 
+  const wireEditRow = () => {
+    const index = editingIndex;
+    const row = tbody.querySelector("[data-edit-row]");
+    if (!row || index === null) return;
+
+    const submitEditRow = async () => {
+      const date = row.querySelector('input[name="date"]').value.trim() || today;
+      const topic = row.querySelector('input[name="topic"]').value.trim();
+      const title = row.querySelector('input[name="title"]').value.trim();
+      const urlRaw = row.querySelector('input[name="url"]').value.trim();
+      const notes = row.querySelector('input[name="notes"]').value.trim();
+      const url = sanitizeUrl(urlRaw);
+
+      if (!topic || !title || !url) {
+        editDraft = { date, topic, title, url: urlRaw, notes };
+        statusMessage = { kind: "error", text: "Please fill Tag, Title, and a valid https:// URL." };
+        renderResourcesUI(root);
+        return;
+      }
+
+      const token = getStoredToken();
+      if (!token) return;
+
+      isSaving = true;
+      statusMessage = null;
+      const saveBtn = row.querySelector("[data-save-edit]");
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Saving...";
+      }
+
+      try {
+        const updated = { date, topic, title, url, notes };
+        const nextEntries = resourceEntries
+          .map((entry, i) => (i === index ? updated : entry))
+          .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+        await commitRepoResources(token, nextEntries, `update resource: ${title}`);
+        resourceEntries = nextEntries;
+        editingIndex = null;
+        editDraft = null;
+        isSaving = false;
+        statusMessage = { kind: "ok", text: `Updated "${title}" and pushed to GitHub! Live site updates in ~30s.` };
+        renderResourcesUI(root);
+      } catch (err) {
+        editDraft = { date, topic, title, url: urlRaw, notes };
+        isSaving = false;
+        statusMessage = { kind: "error", text: `Update failed: ${err.message}` };
+        renderResourcesUI(root);
+      }
+    };
+
+    row.querySelector("[data-save-edit]").addEventListener("click", submitEditRow);
+    row.querySelector("[data-cancel-edit]").addEventListener("click", () => {
+      editingIndex = null;
+      editDraft = null;
+      statusMessage = null;
+      renderResourcesUI(root);
+    });
+    row.querySelectorAll("input").forEach((input) => {
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          submitEditRow();
+        } else if (event.key === "Escape") {
+          editingIndex = null;
+          editDraft = null;
+          statusMessage = null;
+          renderResourcesUI(root);
+        }
+      });
+    });
+
+    const titleInput = row.querySelector('input[name="title"]');
+    if (titleInput) titleInput.focus();
+  };
+
   const refreshTable = () => {
-    const now = new Date();
+    renderResourceStats();
 
-    root.querySelectorAll("[data-time-filter]").forEach((button) => {
-      const range = button.dataset.timeFilter || "all";
-      const count = resourceEntries.filter((entry) =>
-        matchesTimeRange(entry.date, range, now) &&
-        (activeTopicFilter === "all" || entry.topic === activeTopicFilter)
-      ).length;
-      button.querySelector("small").textContent = count;
-      button.classList.toggle("is-active", range === activeTimeFilter);
-      button.classList.toggle("is-zero", count === 0);
-    });
-
-    root.querySelectorAll("[data-topic-filter]").forEach((button) => {
-      const topic = button.dataset.topicFilter || "all";
-      const count = resourceEntries.filter((entry) =>
-        matchesTimeRange(entry.date, activeTimeFilter, now) &&
-        (topic === "all" || entry.topic === topic)
-      ).length;
-      button.querySelector("small").textContent = count;
-      button.classList.toggle("is-active", topic === activeTopicFilter);
-      button.classList.toggle("is-zero", count === 0);
-    });
-
-    const filtered = resourceEntries.filter((entry) =>
-      matchesTimeRange(entry.date, activeTimeFilter, now) &&
-      (activeTopicFilter === "all" || entry.topic === activeTopicFilter)
-    );
-
-    countNode.textContent = filtered.length === resourceEntries.length
-      ? `${resourceEntries.length} ${resourceEntries.length === 1 ? "entry" : "entries"}`
-      : `Showing ${filtered.length} of ${resourceEntries.length} entries`;
-
-    const rowsHtml = filtered.length
-      ? filtered.map((entry) => renderRow(entry, resourceEntries.indexOf(entry))).join("")
-      : (isAddingRow ? "" : `<tr><td colspan="${isOwner ? 5 : 4}" class="resources-empty">No entries match this filter.</td></tr>`);
+    const rowsHtml = resourceEntries.length
+      ? resourceEntries.map((entry, index) => renderRow(entry, index)).join("")
+      : (isAddingRow ? "" : `<tr><td colspan="${isOwner ? 5 : 4}" class="resources-empty">No resources yet.</td></tr>`);
 
     tbody.innerHTML = (isOwner && isAddingRow ? inlineRowHtml() : "") + rowsHtml;
 
     if (isOwner && isAddingRow) wireInlineRow();
-
-    tbody.querySelectorAll("[data-pill-filter]").forEach((pill) => {
-      pill.addEventListener("click", () => {
-        const tag = pill.dataset.pillFilter || "all";
-        activeTopicFilter = activeTopicFilter === tag ? "all" : tag;
-        refreshTable();
-      });
-    });
+    if (isOwner && editingIndex !== null) wireEditRow();
 
     if (isOwner) {
+      tbody.querySelectorAll("[data-edit-index]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          editingIndex = Number(btn.dataset.editIndex);
+          editDraft = null;
+          isAddingRow = false;
+          statusMessage = null;
+          renderResourcesUI(root);
+        });
+      });
+
       tbody.querySelectorAll("[data-delete-index]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const idx = Number(btn.dataset.deleteIndex);
@@ -513,6 +569,10 @@ function renderResourcesUI(root) {
             const nextEntries = resourceEntries.filter((_, i) => i !== idx);
             await commitRepoResources(token, nextEntries, `remove resource: ${target.title}`);
             resourceEntries = nextEntries;
+            if (editingIndex !== null) {
+              editingIndex = editingIndex === idx ? null : editingIndex > idx ? editingIndex - 1 : editingIndex;
+            }
+            editDraft = null;
             statusMessage = { kind: "ok", text: `Deleted "${target.title}" from GitHub.` };
             renderResourcesUI(root);
           } catch (err) {
@@ -522,45 +582,7 @@ function renderResourcesUI(root) {
         });
       });
     }
-    const activeTimeLabel = (TIME_FILTERS.find((item) => item.id === activeTimeFilter) || TIME_FILTERS[0]).label;
-    root.querySelector('[data-dropdown-value="time"]').textContent = activeTimeLabel;
-    root.querySelector('[data-dropdown-value="topic"]').textContent = activeTopicFilter === "all" ? "All" : activeTopicFilter;
-    root.querySelector('[data-dropdown-toggle="time"]').classList.toggle("has-filter", activeTimeFilter !== "all");
-    root.querySelector('[data-dropdown-toggle="topic"]').classList.toggle("has-filter", activeTopicFilter !== "all");
   };
-
-  const closeDropdowns = () => {
-    root.querySelectorAll(".catalog-dropdown").forEach((wrapper) => {
-      wrapper.querySelector(".catalog-dropdown-toggle").setAttribute("aria-expanded", "false");
-      wrapper.querySelector(".catalog-dropdown-panel").hidden = true;
-    });
-  };
-
-  root.querySelectorAll(".catalog-dropdown-toggle").forEach((toggle) => {
-    toggle.addEventListener("click", () => {
-      const panel = toggle.closest(".catalog-dropdown").querySelector(".catalog-dropdown-panel");
-      const willOpen = panel.hidden;
-      closeDropdowns();
-      panel.hidden = !willOpen;
-      toggle.setAttribute("aria-expanded", String(willOpen));
-    });
-  });
-
-  root.querySelectorAll("[data-time-filter]").forEach((button) => {
-    button.addEventListener("click", () => {
-      activeTimeFilter = button.dataset.timeFilter || "all";
-      refreshTable();
-      closeDropdowns();
-    });
-  });
-
-  root.querySelectorAll("[data-topic-filter]").forEach((button) => {
-    button.addEventListener("click", () => {
-      activeTopicFilter = button.dataset.topicFilter || "all";
-      refreshTable();
-      closeDropdowns();
-    });
-  });
 
   const authForm = root.querySelector("[data-auth-form]");
   if (authForm) {
@@ -598,6 +620,8 @@ function renderResourcesUI(root) {
   if (addRowToggle) {
     addRowToggle.addEventListener("click", () => {
       isAddingRow = !isAddingRow;
+      editingIndex = null;
+      editDraft = null;
       statusMessage = null;
       renderResourcesUI(root);
     });
@@ -608,6 +632,8 @@ function renderResourcesUI(root) {
     logoutBtn.addEventListener("click", () => {
       clearStoredToken();
       isAddingRow = false;
+      editingIndex = null;
+      editDraft = null;
       isAuthPanelOpen = false;
       statusMessage = null;
       renderResourcesUI(root);
@@ -616,27 +642,13 @@ function renderResourcesUI(root) {
 
   if (!shortcutWired) {
     shortcutWired = true;
-    const closeAllDropdowns = () => {
-      document.querySelectorAll(".catalog-dropdown-panel").forEach((panel) => {
-        panel.hidden = true;
-      });
-      document.querySelectorAll(".catalog-dropdown-toggle").forEach((toggle) => {
-        toggle.setAttribute("aria-expanded", "false");
-      });
-    };
-    document.addEventListener("click", (event) => {
-      if (event.target instanceof Element && event.target.closest(".catalog-dropdown")) return;
-      closeAllDropdowns();
-    });
     document.addEventListener("keydown", (event) => {
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "e" && !getStoredToken()) {
         event.preventDefault();
         isAuthPanelOpen = !isAuthPanelOpen;
         statusMessage = null;
         renderResourcesUI(root);
-        return;
       }
-      if (event.key === "Escape") closeAllDropdowns();
     });
   }
 
